@@ -24,9 +24,12 @@ DATABASE_CONN.exec(`
 		name       TEXT,
 		desc       TEXT,
 		is_fave    INTEGER NOT NULL DEFAULT FALSE,
+		-- metadata overrides for film and vintage lenses and stuff
+		film_stock TEXT,
+		overrides  TEXT NOT NULL DEFAULT '{}', -- json, same format as exif
 		-- yeah, I'm using comma separated inline strings. fight me.
 		categories TEXT NOT NULL DEFAULT '',
-		exif       TEXT -- json
+		exif       TEXT NOT NULL DEFAULT '{}' -- json
 	) STRICT;
 
 	CREATE TABLE IF NOT EXISTS featured_categories (
@@ -84,10 +87,12 @@ export const addPhoto = (
   name?: string,
   desc?: string,
   is_fave = false,
-  exif?: object,
+  film_stock?: string,
+  overrides: object = {},
+  exif: object = {},
 ) =>
   DATABASE_CONN.prepare(
-    `INSERT INTO photos (roll, filename, datetaken, name, desc, is_fave, categories, exif, mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+    `INSERT INTO photos (roll, filename, datetaken, name, desc, is_fave, film_stock, overrides, categories, exif, mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
   ).get(
     roll,
     filename,
@@ -95,8 +100,10 @@ export const addPhoto = (
     name ?? null,
     desc ?? null,
     +is_fave,
+    film_stock ?? null,
+    JSON.stringify(overrides),
     categories.join(","),
-    exif ? JSON.stringify(exif) : null,
+    JSON.stringify(exif),
 	  mime ?? null
   );
 
@@ -154,6 +161,8 @@ export function modifyPhoto(
   name: string | undefined | null,
   desc: string | undefined | null,
   is_fave: boolean | undefined,
+  film_stock: string | undefined | null,
+  overrides: object | undefined,
 ) {
   const columns: string[] = [];
   const params: SQLInputValue[] = [];
@@ -181,6 +190,16 @@ export function modifyPhoto(
   if (is_fave !== undefined) {
     columns.push("is_fave");
     params.push(+is_fave);
+  }
+
+  if (film_stock !== undefined) {
+    columns.push("film_stock");
+    params.push(film_stock);
+  }
+
+  if (overrides !== undefined) {
+    columns.push("overrides");
+    params.push(JSON.stringify(overrides));
   }
 
   if (columns.length === 0) return;

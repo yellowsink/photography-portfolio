@@ -41,6 +41,16 @@ app.use(
   }),
 );
 
+function parseOverrides(raw: string | undefined): object | undefined | 0 {
+  if (raw === undefined) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && !Array.isArray(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
 // endpoints > admin > DELETE
 app.delete("/admin/roll/:id", async (ctx) => {
   const { roll, photos } = deleteRoll(+ctx.req.param("id"));
@@ -102,6 +112,9 @@ app.post("/admin/photo", async (ctx) => {
 	const filename = `${(crypto.randomUUID())}-${rawFilename}.avif`;
   const thumbFilename = `THUMB_${filename}.webp`;
 
+  const overrides = parseOverrides(ctx.req.query("overrides"));
+  if (overrides === 0) return ctx.text("Overrides must be a JSON object", 400);
+
   const avifBuf = await ctx.req.arrayBuffer();
   if (!avifBuf) return ctx.text("Missing body", 400);
 
@@ -129,6 +142,8 @@ app.post("/admin/photo", async (ctx) => {
       ctx.req.query("name"),
       ctx.req.query("desc"),
       !!ctx.req.query("fave"),
+      ctx.req.query("film_stock"),
+      overrides,
       exif,
     ),
   );
@@ -154,6 +169,9 @@ app.patch("/admin/photo/:id", (ctx) => {
   const maybeFave = ctx.req.query("fave");
   const fave = maybeFave !== undefined ? maybeFave === "true" : undefined;
 
+  const overrides = parseOverrides(ctx.req.query("overrides"));
+  if (overrides === 0) return ctx.text("Overrides must be a JSON object", 400);
+
   return ctx.json(
     modifyPhoto(
       +ctx.req.param("id"),
@@ -162,6 +180,8 @@ app.patch("/admin/photo/:id", (ctx) => {
       ctx.req.query("name"),
       ctx.req.query("desc"),
       fave,
+      ctx.req.query("film_stock"),
+      overrides,
     ),
   );
 });
