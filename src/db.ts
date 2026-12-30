@@ -23,7 +23,7 @@ DATABASE_CONN.exec(`
 		dateadded  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		name       TEXT,
 		desc       TEXT,
-		is_fave    INTEGER NOT NULL DEFAULT FALSE,
+		fave       INTEGER NOT NULL DEFAULT FALSE,
 		-- metadata overrides for film and vintage lenses and stuff
 		film_stock TEXT,
 		overrides  TEXT NOT NULL DEFAULT '{}', -- json, same format as exif
@@ -52,7 +52,7 @@ export const getPhotosByCategory = (category: string) =>
     );
 
 export const getFavouritedPhotos = () =>
-	DATABASE_CONN.prepare(`SELECT * FROM photos WHERE is_fave = TRUE`).all();
+	DATABASE_CONN.prepare(`SELECT * FROM photos WHERE fave = TRUE`).all();
 
 export const getPhoto = (id: number) =>
   DATABASE_CONN.prepare(`SELECT * FROM photos WHERE id = ?`).get(id);
@@ -86,20 +86,20 @@ export const addPhoto = (
   mime?: string,
   name?: string,
   desc?: string,
-  is_fave = false,
+  fave = false,
   film_stock?: string,
   overrides: object = {},
   exif: object = {},
 ) =>
   DATABASE_CONN.prepare(
-    `INSERT INTO photos (roll, filename, datetaken, name, desc, is_fave, film_stock, overrides, categories, exif, mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+    `INSERT INTO photos (roll, filename, datetaken, name, desc, fave, film_stock, overrides, categories, exif, mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
   ).get(
     roll,
     filename,
     taken,
     name ?? null,
     desc ?? null,
-    +is_fave,
+    +fave,
     film_stock ?? null,
     JSON.stringify(overrides),
     categories.join(","),
@@ -160,7 +160,7 @@ export function modifyPhoto(
   categories: string[] | undefined,
   name: string | undefined | null,
   desc: string | undefined | null,
-  is_fave: boolean | undefined,
+  fave: boolean | undefined,
   film_stock: string | undefined | null,
   overrides: object | undefined,
 ) {
@@ -187,9 +187,9 @@ export function modifyPhoto(
     params.push(desc);
   }
 
-  if (is_fave !== undefined) {
-    columns.push("is_fave");
-    params.push(+is_fave);
+  if (fave !== undefined) {
+    columns.push("fave");
+    params.push(+fave);
   }
 
   if (film_stock !== undefined) {
